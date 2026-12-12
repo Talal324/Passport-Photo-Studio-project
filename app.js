@@ -37,7 +37,8 @@ const S = {
   rot90: 0,
   flip: false,
   sheetDX: 0, sheetDY: 0,   // mm
-  busy: false
+  busy: false,
+  showOrig: false
 };
 
 const photoCanvas = $('photoCanvas'), pctx = photoCanvas.getContext('2d');
@@ -115,10 +116,10 @@ function transformFor(cw, ch, src) {
   };
 }
 
-function paintInto(ctx, cw, ch) {
+function paintInto(ctx, cw, ch, useOriginal = false) {
   ctx.fillStyle = S.bg; ctx.fillRect(0, 0, cw, ch);
   if (!S.work) return;
-  const src = adjustedSource();
+  const src = useOriginal ? S.work : adjustedSource();
   const t = transformFor(cw, ch, src);
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -134,7 +135,7 @@ function paintPhoto(canvas, cw, ch) {
   paintInto(canvas.getContext('2d'), cw, ch);
 }
 
-function drawPreview() { paintInto(pctx, photoCanvas.width, photoCanvas.height); }
+function drawPreview() { paintInto(pctx, photoCanvas.width, photoCanvas.height, S.showOrig && !!S.layer); }
 
 /* ---------- print sheet layout ---------- */
 function paperMM() {
@@ -288,6 +289,51 @@ function subjectCenterMoveX() {
   return -x / (cw * OFFSET_UNIT);
 }
 
+/** Offset (px from frame centre) at which image point (px,py) lands for offsets 0. */
+function pointVec(src, px, py, t) {
+  const vx = (px - src.width / 2) * (S.flip ? -1 : 1), vy = py - src.height / 2;
+  return [(vx * Math.cos(t.rad) - vy * Math.sin(t.rad)) * t.scale, (vx * Math.sin(t.rad) + vy * Math.cos(t.rad)) * t.scale];
+}
+
+/** Estimate head top / chin / centre from the cut-out silhouette (row-width profile). */
+function estimateHead() {
+  if (!S.layer || !S.bbox) return null;
+  const w = S.work.width, a = S.alpha, { x0, x1, y0, y1 } = S.bbox, H = y1 - y0 + 1;
+  const wid = new Float32Array(H), cen = new Float32Array(H);
+  for (let y = 0; y < H; y++) {
+    let l = -1, r = -1; const o = (y0 + y) * w;
+    for (let x = x0; x <= x1; x++) if (a[o + x] > 128) { if (l < 0) l = x; r = x; }
+    wid[y] = l < 0 ? 0 : r - l + 1; cen[y] = l < 0 ? 0 : (l + r) / 2;
+  }
+  const win = Math.max(2, Math.round(H * 0.012)), sm = new Float32Array(H);
+  for (let y = 0; y < H; y++) { let s = 0, n = 0; for (let k = -win; k <= win; k++) { const i = y + k; if (i >= 0 && i < H) { s += wid[i]; n++; } } sm[y] = s / n; }
+  let peak = 0, peakY = 0; const lim = Math.round(H * 0.4);
+  for (let y = 0; y < lim; y++) if (sm[y] > peak) { peak = sm[y]; peakY = y; }
+  let neckY = -1, minW = Infinity;
+  for (let y = peakY; y < Math.round(H * 0.7); y++) if (sm[y] < minW) { minW = sm[y]; neckY = y; }
+  let headH = neckY - 0;
+  if (neckY < 0 || minW > peak * 0.92 || headH / H < 0.15 || headH / H > 0.65) headH = H * 0.36;   // fallback: typical head share of a head-and-shoulders shot
+  const rows = Math.max(1, Math.min(H, Math.round(headH))); let cs = 0, cn = 0;
+  for (let y = 0; y < rows; y++) if (wid[y] > 0) { cs += cen[y]; cn++; }
+  return { top: y0, chin: y0 + headH, cx: cn ? cs / cn : (x0 + x1) / 2 };
+}
+
+function autoFitHead() {
+  if (!S.work) return toast('Upload a photo first.', true);
+  if (!S.layer) { autoCenter(); return toast('Tip: remove the background first, then Auto-fit can size the head too.'); }
+  const hd = estimateHead(); if (!hd) return autoCenter();
+  const cw = photoCanvas.width, ch = photoCanvas.height;
+  setVal('angle', 0);
+  const base = transformFor(cw, ch, S.layer); const cover = base.scale / (num('zoom', 100) / 100);
+  const target = 0.72 * ch, scale = target / (hd.chin - hd.top);
+  setVal('zoom', scale / cover * 100);
+  const t = transformFor(cw, ch, S.layer), unit = OFFSET_UNIT;
+  const top = pointVec(S.layer, hd.cx, hd.top, t);
+  setVal('moveX', -top[0] / (cw * unit));
+  setVal('moveY', (0.09 * ch - top[1] - ch / 2) / (ch * unit));
+  redraw(); setStatus('Auto-fit: head sized to ~72% of the frame — fine-tune with the arrows');
+}
+
 function centerH() { setVal('moveX', subjectCenterMoveX()); redraw(); }
 function centerV() { setVal('moveY', 0); redraw(); }
 function autoCenter() { setVal('moveX', subjectCenterMoveX()); setVal('moveY', 0); redraw(); }
@@ -295,6 +341,7 @@ function resetPosition() {
   setVal('zoom', 100); setVal('angle', 0); setVal('moveX', 0); setVal('moveY', 0);
 }
 function fitAndCenter() { resetPosition(); S.rot90 = 0; S.flip = false; autoCenter(); }
+const reCenterIfCut = () => { if (S.bbox) autoCenter(); else redraw(); };
 
 /* press-and-hold repeat for the arrow pads */
 function bindPad(padId, onMove, onCenter) {
@@ -609,7 +656,16 @@ async function exportPhoto() {
   if (note) toast('Saved' + note);
 }
 
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function safeDpi(dpi, wmm, hmm) {
+  const lim = IS_IOS ? 15e6 : 70e6; let d = dpi;
+  while (d > 100 && mm2px(wmm, d) * mm2px(hmm, d) > lim) d = d > 300 ? 300 : d > 200 ? 200 : 150;
+  if (d !== dpi) toast(`Page is too large for this device at ${dpi} DPI — exported at ${d} DPI.`, false, 5000);
+  return d;
+}
+
 async function sheetCanvasAt(dpi) {
+  const [pw0, ph0] = paperMM(); dpi = safeDpi(dpi, pw0, ph0);
   const c = document.createElement('canvas');
   const L = renderSheet(c, dpi);
   if (!L.fit && !confirm('Some photos do not fit inside the page. Continue anyway?')) return null;
@@ -708,11 +764,14 @@ function bind() {
   bindPad('nudgePad', nudge, autoCenter);
   bindPad('sheetPad', (dx, dy) => { S.sheetDX += dx * 0.5; S.sheetDY += dy * 0.5; redraw(); }, () => { S.sheetDX = S.sheetDY = 0; redraw(); });
   $('autoCenterBtn').onclick = autoCenter; $('hCenterBtn').onclick = centerH; $('vCenterBtn').onclick = centerV;
-  $('fitBtn').onclick = fitAndCenter;
+  $('fitBtn').onclick = fitAndCenter; $('autoFitBtn').onclick = autoFitHead;
+  const so = v => () => { S.showOrig = v; redraw(); };
+  ['pointerdown'].forEach(e => $('origBtn').addEventListener(e, so(true)));
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => $('origBtn').addEventListener(e, so(false)));
   $('sheetCenterBtn').onclick = () => { S.sheetDX = S.sheetDY = 0; redraw(); };
-  $('rotL').onclick = () => { S.rot90 = (S.rot90 + 3) % 4; redraw(); };
-  $('rotR').onclick = () => { S.rot90 = (S.rot90 + 1) % 4; redraw(); };
-  $('flipBtn').onclick = () => { S.flip = !S.flip; redraw(); };
+  $('rotL').onclick = () => { S.rot90 = (S.rot90 + 3) % 4; reCenterIfCut(); };
+  $('rotR').onclick = () => { S.rot90 = (S.rot90 + 1) % 4; reCenterIfCut(); };
+  $('flipBtn').onclick = () => { S.flip = !S.flip; reCenterIfCut(); };
 
   // background
   document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
@@ -744,12 +803,40 @@ function bind() {
   $('resetBtn').onclick = resetAll;
 }
 
+/* ---------- remember settings ---------- */
+const SAVE_IDS = ['preset', 'customW', 'customH', 'paper', 'orientation', 'copies', 'columns', 'margin', 'gap', 'cutLines', 'dpi', 'photoFormat', 'maxKB', 'stepSize', 'soften', 'trim', 'tolerance'];
+function saveSettings() {
+  try {
+    const o = { bg: S.bg, mode: modeValue(), guide: $('guideToggle').checked, grid: $('gridToggle').checked };
+    SAVE_IDS.forEach(id => o[id] = $(id).value);
+    localStorage.setItem('pps-settings', JSON.stringify(o));
+  } catch { /* private mode */ }
+}
+function loadSettings() {
+  try {
+    const o = JSON.parse(localStorage.getItem('pps-settings') || 'null'); if (!o) return;
+    SAVE_IDS.forEach(id => { if (o[id] != null && $(id)) $(id).value = o[id]; });
+    $('customSize').hidden = $('preset').value !== 'custom';
+    if (o.bg) { S.bg = o.bg; $('bgColor').value = o.bg; document.querySelectorAll('.swatch').forEach(x => x.classList.toggle('selected', x.dataset.color === o.bg)); }
+    const r = document.querySelector(`input[name="mode"][value="${o.mode}"]`); if (r) r.checked = true;
+    $('guideToggle').checked = o.guide !== false; $('gridToggle').checked = !!o.grid;
+  } catch { /* ignore corrupt data */ }
+}
+
+/* ---------- offline / caching ---------- */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
 /* ---------- boot ---------- */
+loadSettings();
 bind();
 syncOutputs();
 updateModeUI();
 updateDimensionUI();
+document.addEventListener('change', saveSettings);
+document.addEventListener('input', debounce(saveSettings, 300));
 
 // test hook (harmless in production)
-window.__pps = { S, computeLayout, subjectCenterMoveX, buildLayer, refineAlpha, loadFile };
+window.__pps = { estimateHead, autoFitHead, S, computeLayout, subjectCenterMoveX, buildLayer, refineAlpha, loadFile };
 })();

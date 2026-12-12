@@ -7,6 +7,8 @@
 <meta name="description" content="Free passport & ID photo maker: AI background remover, perfect centering, print sheets and PDF export. Runs 100% in your browser.">
 <title>Passport Photo Studio — AI Background Remover & Print Sheets</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ccircle cx='32' cy='25' r='10' fill='white'/%3E%3Cpath d='M12 54c2-12 10-18 20-18s18 6 20 18z' fill='white'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -71,7 +73,7 @@
 
       <!-- Position -->
       <div class="field">
-        <div class="label-row"><label>Move photo</label><button class="link" id="autoCenterBtn" type="button">Auto-centre</button></div>
+        <div class="label-row"><label>Move photo</label><span class="links"><button class="link" id="autoFitBtn" type="button" title="Sizes and positions the head automatically (best after background removal)">Auto-fit head</button><button class="link" id="autoCenterBtn" type="button">Auto-centre</button></span></div>
         <div class="nudge-wrap">
           <div class="nudge" id="nudgePad" aria-label="Move photo">
             <span></span>
@@ -158,6 +160,7 @@
         <label class="check"><input type="checkbox" id="guideToggle" checked> Face guide</label>
         <label class="check"><input type="checkbox" id="gridToggle"> Grid</label>
         <span class="spacer"></span>
+        <button class="btn ghost sm" id="origBtn" type="button" title="Hold to compare with the original">👁 Hold: original</button>
         <button class="btn ghost sm" id="fitBtn" type="button">Fit &amp; centre</button>
       </div>
 
@@ -178,13 +181,15 @@
 
       <div class="preview-footer"><div><span class="dot"></span><span id="previewStatus">Waiting for image</span></div><span id="pixelInfo">413 × 531 px @ 300 DPI</span></div>
 
-      <div class="quick-tips">
+
+    </section>
+  </section>
+
+  <div class="quick-tips">
         <div><b>01</b><span><strong>Centre the face</strong><small>Keep eyes on the top line, chin on the lower line.</small></span></div>
         <div><b>02</b><span><strong>Plain background</strong><small>Use the colour your authority requires.</small></span></div>
         <div><b>03</b><span><strong>Export at 300 DPI</strong><small>Best for printing at labs and home printers.</small></span></div>
       </div>
-    </section>
-  </section>
 
   <!-- ========== STEP 2 ========== -->
   <section class="panel print-panel" id="step2">
