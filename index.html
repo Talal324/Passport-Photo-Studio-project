@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<meta name="description" content="Free passport & ID photo maker: AI background remover, perfect centering, print sheets and PDF export. Runs 100% in your browser.">
+<title>Passport Photo Studio — AI Background Remover & Print Sheets</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ccircle cx='32' cy='25' r='10' fill='white'/%3E%3Cpath d='M12 54c2-12 10-18 20-18s18 6 20 18z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brandmark">P</div>
+    <div><strong>Passport Photo Studio</strong><small>AI background remover · centering · print sheets</small></div>
+  </div>
+  <div class="top-actions">
+    <span class="status"><i></i> 100% private — nothing is uploaded</span>
+    <button class="btn ghost light" id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+
+<main class="shell">
+
+  <section class="intro">
+    <div>
+      <p class="eyebrow">PRINT-READY PHOTO WORKFLOW</p>
+      <h1>Make a perfect passport photo in 3 steps</h1>
+      <p class="sub">Upload, remove the background with AI, centre the face, then print or download.</p>
+    </div>
+    <ol class="stepper">
+      <li><a href="#step1"><b>1</b> Edit photo</a></li>
+      <li><a href="#step2"><b>2</b> Print layout</a></li>
+      <li><a href="#step3"><b>3</b> Export</a></li>
+    </ol>
+  </section>
+
+  <!-- ========== STEP 1 ========== -->
+  <section class="workspace" id="step1">
+
+    <aside class="panel controls">
+      <div class="panel-head"><div><h2>Photo setup</h2><p>Upload and configure your photo</p></div><span class="number">01</span></div>
+
+      <label class="upload" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*">
+        <span class="upload-icon">↑</span>
+        <strong>Choose a photo</strong>
+        <small>JPG, PNG, WEBP · drag &amp; drop · or paste (Ctrl+V)</small>
+        <button type="button" class="btn primary" id="browseBtn">Browse files</button>
+      </label>
+
+      <div class="field">
+        <label for="preset">Photo size</label>
+        <select id="preset">
+          <option value="35x45">35 × 45 mm — Passport / CNIC</option>
+          <option value="2x2">2 × 2 in — US passport / visa</option>
+          <option value="33x48">33 × 48 mm — ID photo</option>
+          <option value="40x60">40 × 60 mm — Visa photo</option>
+          <option value="30x40">30 × 40 mm — Small ID</option>
+          <option value="35x35">35 × 35 mm — Square visa</option>
+          <option value="50x70">50 × 70 mm — Canada / Large</option>
+          <option value="custom">Custom size…</option>
+        </select>
+      </div>
+      <div class="field two" id="customSize" hidden>
+        <div><label for="customW">Width (mm)</label><input id="customW" type="number" min="10" max="150" value="35"></div>
+        <div><label for="customH">Height (mm)</label><input id="customH" type="number" min="10" max="200" value="45"></div>
+      </div>
+
+      <!-- Position -->
+      <div class="field">
+        <div class="label-row"><label>Move photo</label><button class="link" id="autoCenterBtn" type="button">Auto-centre</button></div>
+        <div class="nudge-wrap">
+          <div class="nudge" id="nudgePad" aria-label="Move photo">
+            <span></span>
+            <button type="button" data-dx="0" data-dy="-1" title="Move up">▲</button>
+            <span></span>
+            <button type="button" data-dx="-1" data-dy="0" title="Move left">◀</button>
+            <button type="button" data-center="1" class="center-btn" title="Centre photo">◎</button>
+            <button type="button" data-dx="1" data-dy="0" title="Move right">▶</button>
+            <span></span>
+            <button type="button" data-dx="0" data-dy="1" title="Move down">▼</button>
+            <span></span>
+          </div>
+          <div class="nudge-side">
+            <label for="stepSize">Step</label>
+            <select id="stepSize"><option value="0.5">Fine</option><option value="2" selected>Normal</option><option value="6">Large</option></select>
+            <div class="mini-row">
+              <button class="btn ghost sm" id="hCenterBtn" type="button">↔ Centre H</button>
+              <button class="btn ghost sm" id="vCenterBtn" type="button">↕ Centre V</button>
+            </div>
+          </div>
+        </div>
+        <small class="hint">Tip: drag the photo with mouse/finger, scroll to zoom, or use arrow keys while the preview is focused.</small>
+      </div>
+
+      <div class="field"><div class="label-row"><label for="zoom">Zoom</label><output id="zoomOut">100%</output></div><input id="zoom" type="range" min="40" max="300" value="100"></div>
+      <div class="field two sliders">
+        <div><div class="label-row"><label for="moveX">Left ↔ Right</label><output id="moveXOut">0</output></div><input id="moveX" type="range" min="-150" max="150" step="0.1" value="0"></div>
+        <div><div class="label-row"><label for="moveY">Up ↕ Down</label><output id="moveYOut">0</output></div><input id="moveY" type="range" min="-150" max="150" step="0.1" value="0"></div>
+      </div>
+      <div class="field">
+        <div class="label-row"><label for="angle">Straighten</label><output id="angleOut">0°</output></div>
+        <input id="angle" type="range" min="-20" max="20" step="0.5" value="0">
+        <div class="mini-row"><button class="btn ghost sm" id="rotL" type="button">⟲ 90°</button><button class="btn ghost sm" id="rotR" type="button">⟳ 90°</button><button class="btn ghost sm" id="flipBtn" type="button">⇋ Flip</button></div>
+      </div>
+
+      <!-- Background -->
+      <div class="field">
+        <label>Background colour</label>
+        <div class="color-row">
+          <div class="swatches" id="swatches">
+            <button type="button" class="swatch selected" data-color="#ffffff" title="White" style="--c:#ffffff"></button>
+            <button type="button" class="swatch" data-color="#b9d8f2" title="Light blue" style="--c:#b9d8f2"></button>
+            <button type="button" class="swatch" data-color="#2f6fd6" title="Blue" style="--c:#2f6fd6"></button>
+            <button type="button" class="swatch" data-color="#d9dce1" title="Light grey" style="--c:#d9dce1"></button>
+            <button type="button" class="swatch" data-color="#f3c5c5" title="Light red" style="--c:#f3c5c5"></button>
+            <button type="button" class="swatch" data-color="#d62f2f" title="Red" style="--c:#d62f2f"></button>
+          </div>
+          <input type="color" id="bgColor" value="#ffffff" title="Custom colour">
+        </div>
+      </div>
+
+      <div class="field bgbox">
+        <div class="label-row"><label>AI background remover</label><span class="tag ai" id="aiTag">AI</span></div>
+        <div class="seg" id="modeSeg">
+          <label><input type="radio" name="mode" value="medium" checked><span>Best<small>AI · 88 MB first time</small></span></label>
+          <label><input type="radio" name="mode" value="small"><span>Fast<small>AI · 44 MB first time</small></span></label>
+          <label><input type="radio" name="mode" value="quick"><span>Quick<small>Plain bg · offline</small></span></label>
+        </div>
+        <div class="field" id="tolField" hidden><div class="label-row"><label for="tolerance">Colour tolerance</label><output id="tolOut">60</output></div><input id="tolerance" type="range" min="10" max="140" value="60"></div>
+        <button class="btn secondary full" id="removeBgBtn" type="button">✦ Remove background</button>
+        <div class="progress" id="progress" hidden><div class="bar"><i id="progressBar"></i></div><small id="progressText">Preparing…</small></div>
+        <div class="two">
+          <div><div class="label-row"><label for="soften">Edge softness</label><output id="softenOut">1.0</output></div><input id="soften" type="range" min="0" max="6" step="0.5" value="1"></div>
+          <div><div class="label-row"><label for="trim">Edge trim</label><output id="trimOut">1.0</output></div><input id="trim" type="range" min="0" max="8" step="0.5" value="1"></div>
+        </div>
+        <div class="action-row"><button class="btn ghost full" id="restoreBgBtn" type="button">Restore original</button></div>
+        <small class="hint" id="bgHint">Runs on your device. The first run downloads the model once, then it is cached.</small>
+      </div>
+
+      <div class="field">
+        <label>Enhance</label>
+        <div class="adjust-grid">
+          <div><div class="label-row"><label for="brightness">Brightness</label><output id="brightnessOut">100</output></div><input id="brightness" type="range" min="50" max="150" value="100"></div>
+          <div><div class="label-row"><label for="contrast">Contrast</label><output id="contrastOut">100</output></div><input id="contrast" type="range" min="50" max="150" value="100"></div>
+          <div><div class="label-row"><label for="saturation">Colour</label><output id="saturationOut">100</output></div><input id="saturation" type="range" min="0" max="200" value="100"></div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="panel preview-panel">
+      <div class="panel-head"><div><h2>Photo preview</h2><p>Live crop — what you see is what gets exported</p></div><span class="tag" id="photoDimensions">35 × 45 mm</span></div>
+
+      <div class="preview-toolbar">
+        <label class="check"><input type="checkbox" id="guideToggle" checked> Face guide</label>
+        <label class="check"><input type="checkbox" id="gridToggle"> Grid</label>
+        <span class="spacer"></span>
+        <button class="btn ghost sm" id="fitBtn" type="button">Fit &amp; centre</button>
+      </div>
+
+      <div class="preview-stage">
+        <div class="photo-frame" id="photoFrame" tabindex="0" aria-label="Photo preview. Drag to move, scroll to zoom, arrow keys to nudge.">
+          <canvas id="photoCanvas" width="413" height="531"></canvas>
+          <svg class="guides" id="guides" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <g id="guideFace">
+              <ellipse cx="50" cy="46" rx="27" ry="38" />
+              <line x1="10" y1="40" x2="90" y2="40" />
+            </g>
+            <g id="guideGrid"><line x1="33.3" y1="0" x2="33.3" y2="100"/><line x1="66.6" y1="0" x2="66.6" y2="100"/><line x1="0" y1="33.3" x2="100" y2="33.3"/><line x1="0" y1="66.6" x2="100" y2="66.6"/></g>
+            <line class="mid" x1="50" y1="0" x2="50" y2="100"/>
+          </svg>
+          <div class="empty-state" id="emptyState"><div class="empty-graphic">▧</div><strong>Your photo appears here</strong><span>Upload an image to get started</span></div>
+        </div>
+      </div>
+
+      <div class="preview-footer"><div><span class="dot"></span><span id="previewStatus">Waiting for image</span></div><span id="pixelInfo">413 × 531 px @ 300 DPI</span></div>
+
+      <div class="quick-tips">
+        <div><b>01</b><span><strong>Centre the face</strong><small>Keep eyes on the top line, chin on the lower line.</small></span></div>
+        <div><b>02</b><span><strong>Plain background</strong><small>Use the colour your authority requires.</small></span></div>
+        <div><b>03</b><span><strong>Export at 300 DPI</strong><small>Best for printing at labs and home printers.</small></span></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ========== STEP 2 ========== -->
+  <section class="panel print-panel" id="step2">
+    <div class="panel-head"><div><p class="eyebrow">PRINT WORKSPACE</p><h2>Print sheet</h2><p>Photos are always centred on the page. Fine-tune with the arrows if your printer is off.</p></div><span class="number">02</span></div>
+
+    <div class="print-controls">
+      <div class="field"><label for="paper">Paper size</label><select id="paper">
+        <option value="a4">A4 — 210 × 297 mm</option><option value="letter">US Letter — 216 × 279 mm</option><option value="4x6">4 × 6 in (photo paper)</option><option value="5x7">5 × 7 in (photo paper)</option><option value="a5">A5 — 148 × 210 mm</option>
+      </select></div>
+      <div class="field"><label for="orientation">Orientation</label><select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div>
+      <div class="field"><label for="copies">Number of photos</label><input id="copies" type="number" min="1" max="200" value="8"></div>
+      <div class="field"><label for="columns">Columns <small>(0 = auto)</small></label><input id="columns" type="number" min="0" max="20" value="0"></div>
+      <div class="field"><label for="margin">Page margin (mm)</label><input id="margin" type="number" min="0" max="40" step="0.5" value="8"></div>
+      <div class="field"><label for="gap">Photo gap (mm)</label><input id="gap" type="number" min="0" max="30" step="0.5" value="3"></div>
+      <div class="field"><label for="cutLines">Cut guides</label><select id="cutLines"><option value="solid">Thin outline</option><option value="dash">Dashed outline</option><option value="marks">Corner crop marks</option><option value="none">None</option></select></div>
+      <div class="field"><label for="dpi">Export resolution</label><select id="dpi"><option value="300">300 DPI — Print standard</option><option value="600">600 DPI — High resolution</option><option value="150">150 DPI — Draft</option></select></div>
+    </div>
+
+    <div class="sheet-area">
+      <div class="sheet-col">
+        <div class="sheet-preview-wrap"><canvas id="sheetCanvas" width="794" height="1123"></canvas><div class="sheet-empty" id="sheetEmpty">Upload a photo to generate your print sheet.</div></div>
+      </div>
+      <div class="sheet-summary">
+        <div class="stats">
+          <div><small>PHOTOS</small><strong id="summaryCount">8</strong></div>
+          <div><small>PAGE</small><strong id="summaryPaper">A4 portrait</strong></div>
+          <div><small>PHOTO SIZE</small><strong id="summaryPhoto">35 × 45 mm</strong></div>
+          <div><small>LAYOUT</small><strong id="summaryLayout">—</strong></div>
+        </div>
+        <div class="field">
+          <div class="label-row"><label>Shift whole layout</label><button class="link" id="sheetCenterBtn" type="button">Centre on page</button></div>
+          <div class="nudge-wrap">
+            <div class="nudge" id="sheetPad">
+              <span></span><button type="button" data-dx="0" data-dy="-1" title="Up">▲</button><span></span>
+              <button type="button" data-dx="-1" data-dy="0" title="Left">◀</button><button type="button" data-center="1" class="center-btn" title="Centre">◎</button><button type="button" data-dx="1" data-dy="0" title="Right">▶</button>
+              <span></span><button type="button" data-dx="0" data-dy="1" title="Down">▼</button><span></span>
+            </div>
+            <div class="nudge-side"><output id="sheetOffsetOut">0 mm, 0 mm</output><small class="hint">1 click = 0.5 mm</small></div>
+          </div>
+        </div>
+        <button class="btn secondary full" id="fillPageBtn" type="button">▦ Fill the page</button>
+        <p id="layoutWarning" class="warning" hidden>Some photos do not fit on the page. Reduce copies, gaps or margins, or press “Fill the page”.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== STEP 3 ========== -->
+  <section class="panel export-panel" id="step3">
+    <div class="panel-head"><div><p class="eyebrow">READY FOR OUTPUT</p><h2>Export your work</h2><p>Download a single photo, a full print sheet, or print / save as PDF.</p></div><span class="number">03</span></div>
+    <div class="export-grid">
+      <div class="field"><label for="photoFormat">Single photo format</label><select id="photoFormat"><option value="png">PNG (lossless)</option><option value="jpg">JPG (smaller)</option></select></div>
+      <div class="field"><label for="maxKB">Max file size for JPG (KB, optional)</label><input id="maxKB" type="number" min="10" max="5000" placeholder="e.g. 100 for online forms"></div>
+    </div>
+    <div class="export-actions">
+      <button class="btn secondary" id="downloadPhoto" type="button">↓ Photo</button>
+      <button class="btn secondary" id="downloadSheet" type="button">↓ Sheet PNG</button>
+      <button class="btn secondary" id="downloadPdf" type="button">↓ Sheet PDF</button>
+      <button class="btn primary" id="printBtn" type="button">Print ↗</button>
+    </div>
+  </section>
+
+  <footer>Passport Photo Studio <span>•</span> Runs locally in your browser. Always check your authority's official photo rules before submitting.</footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/bgremove.bundle.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
